@@ -37,6 +37,7 @@ import {
 	DesktopController,
 	StyleController,
 	preprocessSymbol,
+	scheduleMathJaxCleanup,
 	ShortComponent,
 	OpenComponent,
 } from "../internal"
@@ -1539,6 +1540,7 @@ export class MainController {
 		if (idx > -1) {
 			this.circuitComponents.splice(idx, 1)
 			circuitComponent.remove()
+			scheduleMathJaxCleanup()
 		}
 	}
 }

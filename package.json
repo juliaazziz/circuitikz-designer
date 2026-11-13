@@ -1,6 +1,6 @@
 {
 	"name": "circuitikz-designer-desktop",
-	"version": "0.8.2",
+	"version": "1.0.0",
 	"private": "true",
 	"description": "An offline desktop editor for creating electrical circuit diagrams for LaTeX/CircuiTikZ. Based on CircuiTikZ-Designer.",
 	"license": "GPL-3.0-only",
@@ -21,7 +21,8 @@
 		"main": false
 	},
 	"scripts": {
-		"build": "parcel build --public-url ./",
+		"clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+		"build": "npm run clean && parcel build --public-url ./ --no-source-maps",
 		"start": "parcel serve --lazy",
 		"app": "npm run build && electron .",
 		"package": "npm run build && electron-forge package",

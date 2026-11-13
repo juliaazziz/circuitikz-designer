@@ -427,6 +427,38 @@ export function renderMathJax(text: string, fontSize = 10): MathJaxRenderInfo {
 	return renderInfo
 }
 
+let cleanupTimer: number | undefined
+
+/**
+ * Every rendered formula adds its glyphs to the definitions of the canvas. Call this after formulas were removed:
+ * the glyphs which are not used anymore are removed shortly after, so they do not slow down the canvas over time.
+ */
+export function scheduleMathJaxCleanup() {
+	if (cleanupTimer !== undefined) {
+		return
+	}
+	cleanupTimer = window.setTimeout(() => {
+		cleanupTimer = undefined
+		const canvas = CanvasController.instance?.canvas
+		const backgroundDefs = canvas?.node.querySelector("#backgroundDefs")
+		if (!backgroundDefs) {
+			return
+		}
+		const used = new Set<string>()
+		for (const use of canvas.node.querySelectorAll("use")) {
+			const reference = use.getAttribute("xlink:href") ?? use.getAttribute("href")
+			if (reference) {
+				used.add(reference.replace(/^#/, ""))
+			}
+		}
+		for (const definition of [...backgroundDefs.children]) {
+			if (definition.id.startsWith("MJX-") && !used.has(definition.id)) {
+				definition.remove()
+			}
+		}
+	}, 200)
+}
+
 export class MathjaxParser {
 	// adjusted from https://github.com/bersling/mathjax-parser
 

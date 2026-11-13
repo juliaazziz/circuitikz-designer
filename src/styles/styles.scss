@@ -132,3 +132,12 @@ body {
 @import "exportModal.scss";
 @import "saveModal.scss";
 @import "properties.scss";
+
+// the desktop app manages documents as windows and files instead of browser tabs
+.desktop .browser-only {
+	display: none !important;
+}
+
+html:not(.desktop) .desktop-only {
+	display: none !important;
+}

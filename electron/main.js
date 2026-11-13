@@ -16,10 +16,23 @@ const DOCUMENT_FILTERS = [
 	{ name: "CircuiTikZ code", extensions: ["tikz", "tex", "pgf"] },
 ]
 const isMac = process.platform === "darwin"
+// only bundled code and assets, no network. Inline styles are needed by MathJax.
+const CONTENT_SECURITY_POLICY = [
+	"default-src 'self'",
+	"script-src 'self'",
+	"style-src 'self' 'unsafe-inline'",
+	"img-src 'self' data: blob:",
+	"font-src 'self' data:",
+	"connect-src 'self'",
+	"object-src 'none'",
+	"base-uri 'none'",
+	"form-action 'none'",
+].join("; ")
 
 /**
  * @typedef {object} WindowState
  * @property {string|null} filePath the file this window saves to
+ * @property {string|null} untitledName name of a document without a file, e.g. imported code
  * @property {boolean} dirty unsaved changes
  * @property {boolean} empty no components on the canvas
  * @property {boolean} ready the renderer finished initialising
@@ -58,7 +71,10 @@ function registerAppProtocol() {
 			return new Response("Forbidden", { status: 403 })
 		}
 		try {
-			return await net.fetch(pathToFileURL(filePath).toString())
+			const response = await net.fetch(pathToFileURL(filePath).toString())
+			const headers = new Headers(response.headers)
+			headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+			return new Response(response.body, { status: response.status, headers })
 		} catch {
 			return new Response("Not found", { status: 404 })
 		}
@@ -69,19 +85,22 @@ function stateOf(win) {
 	return win ? windowStates.get(win.id) : undefined
 }
 
-function documentName(filePath) {
-	return filePath ? path.basename(filePath) : "Untitled"
+/**
+ * the name shown in the title bar: the file name, or the name of the imported file for documents without a file
+ */
+function documentName(state) {
+	return state.filePath ? path.basename(state.filePath) : (state.untitledName ?? "Untitled")
 }
 
 function updateWindowTitle(win) {
 	const state = stateOf(win)
 	if (!state) return
-	win.setTitle(documentName(state.filePath))
+	win.setTitle(documentName(state))
 	if (isMac) {
 		win.setRepresentedFilename(state.filePath ?? "")
 		win.setDocumentEdited(state.dirty)
 	} else if (state.dirty) {
-		win.setTitle("• " + documentName(state.filePath))
+		win.setTitle("• " + documentName(state))
 	}
 }
 
@@ -107,6 +126,7 @@ function createWindow(pendingDocument = null) {
 	})
 	windowStates.set(win.id, {
 		filePath: pendingDocument?.path ?? null,
+		untitledName: pendingDocument && !pendingDocument.path ? pendingDocument.name : null,
 		dirty: false,
 		empty: true,
 		ready: false,
@@ -154,7 +174,7 @@ function onWindowClose(win, event) {
 	event.preventDefault()
 	const choice = dialog.showMessageBoxSync(win, {
 		type: "warning",
-		message: `Do you want to save the changes made to "${documentName(state.filePath)}"?`,
+		message: `Do you want to save the changes made to "${documentName(state)}"?`,
 		detail: "Your changes will be lost if you don't save them.",
 		buttons: ["Save", "Cancel", "Don't Save"],
 		defaultId: 0,
@@ -208,12 +228,14 @@ async function openFile(filePath) {
 	const focusedState = stateOf(focused)
 	if (focusedState && focusedState.ready && focusedState.empty && !focusedState.dirty && !focusedState.filePath) {
 		focusedState.filePath = document.path
+		focusedState.untitledName = document.path ? null : document.name
 		focused.webContents.send("doc:open", document)
 		updateWindowTitle(focused)
 		focused.focus()
 	} else if (focusedState && !focusedState.ready && !focusedState.pendingDocument && !focusedState.filePath) {
 		focusedState.pendingDocument = document
 		focusedState.filePath = document.path
+		focusedState.untitledName = document.path ? null : document.name
 		updateWindowTitle(focused)
 	} else {
 		createWindow(document)
@@ -369,7 +391,7 @@ function registerIpc() {
 		let filePath = state.filePath
 		if (!filePath || saveAs) {
 			const result = await dialog.showSaveDialog(win, {
-				defaultPath: filePath ?? `${suggestedName || "Untitled"}.${DOCUMENT_EXTENSION}`,
+				defaultPath: filePath ?? `${suggestedName || state.untitledName || "Untitled"}.${DOCUMENT_EXTENSION}`,
 				filters: [DOCUMENT_FILTERS[0]],
 			})
 			if (result.canceled || !result.filePath) {

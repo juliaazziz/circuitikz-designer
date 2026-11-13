@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] (desktop fork)
+
+Based on CircuiTikZ-Designer 0.8.2.
+
+### Added
+
+- Offline desktop app: MathJax, fonts and symbols are bundled, analytics removed
+- One window per document, native menu, saving to files (`.ctd`), prompt for unsaved changes, recent documents
+- Fill color, line color, line width, opacity and dash style for circuit symbols
+- Rounded corners for rectangles, polygons and wires
+- Drop shadows for rectangles, ellipses and polygons
+- Style presets, copy/paste style, default style for new components
+- Import of exported CircuiTikZ code; exports can embed the design for a lossless import
+- Automated tests for the export/import round trip of every symbol and property
+
+### Changed
+
+- `~`, `^` and `\` in text are exported with a trailing `{}`, so LaTeX keeps the following space
+
+### Fixed
+
+- Glyphs of removed formulas stayed in the canvas and slowed it down over time
+
 ## [0.8.2]
 
 ### Changed
