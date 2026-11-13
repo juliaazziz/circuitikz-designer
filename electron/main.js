@@ -3,7 +3,7 @@
  * The renderer is the bundled web app from ./dist, served via the app:// protocol. Nothing is loaded from the network.
  */
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, net, shell } = require("electron")
+const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, net, session, shell } = require("electron")
 const path = require("node:path")
 const fs = require("node:fs/promises")
 const { pathToFileURL } = require("node:url")
@@ -78,6 +78,22 @@ function registerAppProtocol() {
 		} catch {
 			return new Response("Not found", { status: 404 })
 		}
+	})
+}
+
+/**
+ * The app works offline: nothing may be loaded from the network, neither by the pages nor by chromium itself
+ * (which would otherwise download spell checker dictionaries).
+ */
+function blockNetwork() {
+	const ses = session.defaultSession
+	ses.setSpellCheckerEnabled(false)
+	if (!isMac) {
+		ses.setSpellCheckerLanguages([])
+	}
+	ses.webRequest.onBeforeRequest((details, callback) => {
+		const allowed = /^(app|devtools|data|blob|file|chrome-extension):/.test(details.url)
+		callback({ cancel: !allowed })
 	})
 }
 
@@ -526,6 +542,7 @@ if (!app.requestSingleInstanceLock()) {
 	})
 
 	app.whenReady().then(async () => {
+		blockNetwork()
 		registerAppProtocol()
 		registerIpc()
 		buildMenu()

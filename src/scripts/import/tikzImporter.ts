@@ -332,6 +332,8 @@ function decodeText(content: string): { text: string; color?: string; fontSize?:
 			})
 			.filter((section) => section != "")
 			.join(" ")
+			// the placeholder of an empty line
+			.replace(/^\\mbox\{\}$/, "")
 	)
 	return { text: lines.join("\n"), color, fontSize }
 }

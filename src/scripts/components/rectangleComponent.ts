@@ -486,7 +486,8 @@ export class RectangleComponent extends Roundable(ShapeComponent) {
 						lineElements.push("$" + element.text + "$")
 					}
 				}
-				lineSections.push(lineElements.join(" "))
+				// LaTeX does not allow a line break after an empty line
+				lineSections.push(lineElements.join(" ") || "\\mbox{}")
 			}
 			let escapedText = lineSections.join("\\\\")
 
