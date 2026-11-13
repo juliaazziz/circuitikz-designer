@@ -7,3 +7,32 @@
 #properties-content {
 	overflow-y: auto;
 }
+
+// style presets in the properties window
+.styleSwatches {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.styleSwatch {
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 2px solid var(--bs-emphasis-color);
+	border-radius: 4px;
+	background: transparent;
+	color: var(--bs-emphasis-color);
+	cursor: pointer;
+
+	&:hover {
+		outline: 2px solid var(--bs-primary);
+		outline-offset: 1px;
+	}
+}
+
+.styleSwatchAdd {
+	border-style: dashed;
+	font-size: 20px;
+	line-height: 24px;
+}

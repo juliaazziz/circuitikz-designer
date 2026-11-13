@@ -15,6 +15,9 @@ import {
 	Fillable,
 	StrokeInfo,
 	Strokable,
+	Shadowable,
+	ShadowInfo,
+	StyleKind,
 	closestBasicDirection,
 } from "../internal"
 import { resizeSVG, selectedBoxWidth } from "../utils/selectionHelper"
@@ -22,6 +25,7 @@ import { resizeSVG, selectedBoxWidth } from "../utils/selectionHelper"
 export type ShapeSaveObject = NodeSaveObject & {
 	fill?: FillInfo
 	stroke?: StrokeInfo
+	shadow?: ShadowInfo
 	size: SVG.Point
 }
 
@@ -36,7 +40,7 @@ export const dashArrayToPattern = (linewidth: SVG.Number, dasharray: number[]): 
 	return "dash pattern={" + pattern.join(" ") + "}"
 }
 
-export abstract class ShapeComponent extends Strokable(Fillable(NodeComponent)) {
+export abstract class ShapeComponent extends Shadowable(Strokable(Fillable(NodeComponent))) {
 	protected placePoint: SVG.Point
 
 	public constructor() {
@@ -45,6 +49,10 @@ export abstract class ShapeComponent extends Strokable(Fillable(NodeComponent)) 
 
 		this.snappingPoints = []
 		CanvasController.instance.canvas.add(this.visualization)
+	}
+
+	public get styleKind(): StyleKind {
+		return "shape"
 	}
 
 	public moveTo(position: SVG.Point): void {
@@ -137,6 +145,7 @@ export abstract class ShapeComponent extends Strokable(Fillable(NodeComponent)) 
 		this.recalculateSnappingPoints()
 		this.recalculateResizePoints()
 		this.updatePositionedLabel()
+		this.updateShadow()
 	}
 
 	protected recalculateSelectionVisuals(): void {
@@ -158,9 +167,7 @@ export abstract class ShapeComponent extends Strokable(Fillable(NodeComponent)) 
 			color: strokeColor,
 			opacity: this.strokeInfo.opacity,
 			width: this.strokeInfo.opacity == 0 ? 0 : this.strokeInfo.width.convertToUnit("px").value,
-			dasharray: this.strokeStyleProperty.value.dasharray
-				.map((factor) => this.strokeInfo.width.times(factor).toString())
-				.join(" "),
+			dasharray: this.strokeDashArray(),
 		})
 
 		let fillColor = this.fillInfo.color
@@ -178,6 +185,7 @@ export abstract class ShapeComponent extends Strokable(Fillable(NodeComponent)) 
 		}
 
 		this.labelRendering?.fill(labelColor)
+		this.updateShadow()
 	}
 
 	public remove(): void {

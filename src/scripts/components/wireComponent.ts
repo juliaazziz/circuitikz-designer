@@ -10,6 +10,8 @@ import {
 	PathComponent,
 	PathSaveObject,
 	PropertyCategories,
+	Roundable,
+	roundedPathData,
 	SaveController,
 	SectionHeaderProperty,
 	SelectionController,
@@ -17,6 +19,7 @@ import {
 	SnapPoint,
 	Strokable,
 	StrokeInfo,
+	StyleKind,
 	TikzPathCommand,
 } from "../internal"
 import { AdjustDragHandler } from "../snapDrag/dragHandlers"
@@ -56,6 +59,7 @@ export type WireSaveObject = PathSaveObject & {
 	startArrow?: string
 	endArrow?: string
 	stroke?: StrokeInfo
+	cornerRadius?: string
 }
 
 export type ArrowTip = ChoiceEntry & {
@@ -86,7 +90,7 @@ export const defaultArrowTip = arrowTips[0]
 /**
  * The component responsible for multi segmented wires (polylines)/wires
  */
-export class WireComponent extends Strokable(PathComponent) {
+export class WireComponent extends Roundable(Strokable(PathComponent)) {
 	private static jsonID = "wire"
 	static {
 		CircuitComponent.jsonSaveMap.set(WireComponent.jsonID, WireComponent)
@@ -101,7 +105,7 @@ export class WireComponent extends Strokable(PathComponent) {
 	private previousPlacingDirection = new SVG.Point(1, 0)
 
 	// essentially the main visualisation
-	private wire: SVG.Polyline
+	private wire: SVG.Path
 	// a wider copy of wire, but invisible, Meant for dragging the wire
 	private draggableWire: SVG.Polyline
 
@@ -127,7 +131,7 @@ export class WireComponent extends Strokable(PathComponent) {
 		this.wireDirections = []
 		this.displayName = "Wire"
 
-		this.wire = CanvasController.instance.canvas.polyline()
+		this.wire = CanvasController.instance.canvas.path()
 		this.wire.fill("none")
 
 		this.draggableWire = CanvasController.instance.canvas.polyline()
@@ -172,6 +176,10 @@ export class WireComponent extends Strokable(PathComponent) {
 				WireComponent.arrowSymbols.set(tip.key, document.getElementById(tip.key) as any)
 			}
 		}
+	}
+
+	public get styleKind(): StyleKind {
+		return "wire"
 	}
 
 	private lineWidthToArrowScale(): number {
@@ -261,9 +269,8 @@ export class WireComponent extends Strokable(PathComponent) {
 			color: strokeColor,
 			opacity: this.strokeInfo.opacity,
 			width: this.strokeInfo.opacity == 0 ? 0 : this.strokeInfo.width.convertToUnit("px").value,
-			dasharray: this.strokeStyleProperty.value.dasharray
-				.map((factor) => this.strokeInfo.width.times(factor).toString())
-				.join(" "),
+			dasharray: this.strokeDashArray(),
+			linejoin: this.cornerRadiusPx > 0 ? "round" : "miter",
 		})
 		if (this.finishedPlacing) {
 			this.update()
@@ -434,8 +441,7 @@ export class WireComponent extends Strokable(PathComponent) {
 
 		// actually plot the points
 		let plotPoints = new SVG.PointArray(pointArray.map((val) => val.toArray()))
-		this.wire.clear()
-		this.wire.plot(plotPoints)
+		this.wire.plot(roundedPathData(pointArray, this.cornerRadiusPx, false))
 		this.draggableWire.clear()
 		this.draggableWire.plot(plotPoints)
 

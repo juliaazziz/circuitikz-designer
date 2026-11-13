@@ -12,6 +12,7 @@ import {
 	MathjaxParser,
 	PropertyCategories,
 	SectionHeaderProperty,
+	Roundable,
 	ShapeComponent,
 	ShapeSaveObject,
 	SliderProperty,
@@ -25,6 +26,7 @@ import {
 import { rectRectIntersection, roundTikz } from "../utils/selectionHelper"
 
 export type RectangleSaveObject = ShapeSaveObject & {
+	cornerRadius?: string
 	text?: Text
 }
 
@@ -69,7 +71,7 @@ export enum TextJustify {
 	END = 1,
 }
 
-export class RectangleComponent extends ShapeComponent {
+export class RectangleComponent extends Roundable(ShapeComponent) {
 	private static jsonID = "rect"
 	static {
 		CircuitComponent.jsonSaveMap.set(RectangleComponent.jsonID, RectangleComponent)
@@ -94,6 +96,12 @@ export class RectangleComponent extends ShapeComponent {
 	private textSVG: SVG.G
 
 	private createAsText: boolean
+	/**
+	 * if this rectangle was created as a text box, which has its own default look
+	 */
+	public get isTextBox(): boolean {
+		return this.createAsText
+	}
 	private useHyphenation: boolean
 
 	public constructor(createAsText: boolean = false) {
@@ -257,8 +265,20 @@ export class RectangleComponent extends ShapeComponent {
 		return rectRectIntersection(rect, selectionRectangle, this.rotationDeg)
 	}
 
+	/**
+	 * a radius larger than half of the shorter side would distort the rectangle
+	 */
+	protected effectiveCornerRadius(): SVG.Number {
+		const strokeWidth = this.strokeInfo.width.convertToUnit("px").value
+		const maxRadius = Math.max(0, Math.min(this.size.x, this.size.y) - strokeWidth) / 2
+		const radius = this.cornerRadius.convertToUnit("px").value
+		return radius > maxRadius ? new SVG.Number(maxRadius, "px").convertToUnit("pt") : this.cornerRadius
+	}
+
 	public update(): void {
 		super.update()
+		;(this.componentVisualization as SVG.Rect).radius(this.cornerRadiusPx)
+		this.updateShadow()
 		this.updateText()
 	}
 

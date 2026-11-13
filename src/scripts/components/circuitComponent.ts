@@ -15,6 +15,10 @@ import {
 	SnapCursorController,
 	PropertiesCollection,
 	PropertyCategories,
+	ComponentStyle,
+	StyleKind,
+	StylePresetProperty,
+	bakeSymbolStyle,
 } from "../internal"
 import {
 	hoverColor,
@@ -367,6 +371,52 @@ export abstract class CircuitComponent {
 		return saveObject
 	}
 	/**
+	 * If the mixins providing style options (fill, stroke, ...) should add them directly to the options of the tikz
+	 * command. Set to false to place them somewhere else, e.g. inside the to[] of a path component
+	 */
+	protected styleOptionsInCommand = true
+
+	/**
+	 * which kind of default style applies to this component. null if the component can not be styled
+	 */
+	public get styleKind(): StyleKind | null {
+		return null
+	}
+
+	/**
+	 * The complete visual style of this component. Mixins contribute their part by overriding this.
+	 */
+	public getStyle(): ComponentStyle {
+		return {}
+	}
+
+	/**
+	 * Take over all parts of the style which this component supports, without redrawing. Mixins override this.
+	 */
+	protected applyStyle(style: ComponentStyle): void {}
+
+	/**
+	 * Restyle the component. Parts of the style which the component does not support are ignored.
+	 * @param redraw set to false for components which are not placed yet and therefore can not be drawn completely
+	 */
+	public setStyle(style: ComponentStyle, redraw = true): void {
+		this.applyStyle(style)
+		this.updateTheme()
+		if (redraw) {
+			this.update()
+		}
+	}
+
+	/**
+	 * adds the style presets to the properties window (once)
+	 */
+	protected addStyleProperty() {
+		if (!this.properties.has(PropertyCategories.style)) {
+			this.properties.add(PropertyCategories.style, new StylePresetProperty())
+		}
+	}
+
+	/**
 	 * convert this component into a draw command for CircuiTikz
 	 */
 	public abstract toTikzString(): string
@@ -385,6 +435,10 @@ export abstract class CircuitComponent {
 	public toSVG(defs: Map<string, SVG.Element>): SVG.Element {
 		const copiedSVG = this.visualization.clone(true)
 		for (const use of copiedSVG.find("use")) {
+			if (bakeSymbolStyle(use.node, defs)) {
+				// a symbol of the symbol database: now references a plain copy of the symbol
+				continue
+			}
 			let id = use.node.getAttribute("xlink:href") ?? use.node.getAttribute("href")
 			if (id) {
 				id = id.startsWith("#") ? id.slice(1) : id

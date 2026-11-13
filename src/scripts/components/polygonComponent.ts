@@ -21,23 +21,30 @@ import {
 	SelectionController,
 	TikzPathCommand,
 	SaveController,
+	Roundable,
+	roundedPathData,
+	Shadowable,
+	ShadowInfo,
+	StyleKind,
 } from "../internal"
 import { lineRectIntersection, selectedBoxWidth } from "../utils/selectionHelper"
 
 export type PolygonSaveObject = PathSaveObject & {
 	fill?: FillInfo
 	stroke?: StrokeInfo
+	cornerRadius?: string
+	shadow?: ShadowInfo
 	name?: string
 	label?: PositionedLabel
 }
 
-export class PolygonComponent extends PositionLabelable(Strokable(Fillable(PathComponent))) {
+export class PolygonComponent extends PositionLabelable(Shadowable(Roundable(Strokable(Fillable(PathComponent))))) {
 	private static jsonID = "polygon"
 	static {
 		CircuitComponent.jsonSaveMap.set(PolygonComponent.jsonID, PolygonComponent)
 	}
 
-	declare public componentVisualization: SVG.Polygon
+	declare public componentVisualization: SVG.Path
 	declare protected dragElement: SVG.Polygon
 
 	public constructor() {
@@ -48,7 +55,7 @@ export class PolygonComponent extends PositionLabelable(Strokable(Fillable(PathC
 		this.displayName = "Polygon"
 		this.position = new SVG.Point()
 
-		this.componentVisualization = CanvasController.instance.canvas.polygon()
+		this.componentVisualization = CanvasController.instance.canvas.path()
 
 		this.dragElement = CanvasController.instance.canvas.polygon()
 		this.dragElement.attr({
@@ -58,6 +65,10 @@ export class PolygonComponent extends PositionLabelable(Strokable(Fillable(PathC
 
 		this.visualization.add(this.componentVisualization)
 		this.visualization.add(this.dragElement)
+	}
+
+	public get styleKind(): StyleKind {
+		return "shape"
 	}
 
 	public getSnappingInfo(): SnappingInfo {
@@ -151,9 +162,7 @@ export class PolygonComponent extends PositionLabelable(Strokable(Fillable(PathC
 			color: strokeColor,
 			opacity: this.strokeInfo.opacity,
 			width: this.strokeInfo.opacity == 0 ? 0 : this.strokeInfo.width.convertToUnit("px").value,
-			dasharray: this.strokeStyleProperty.value.dasharray
-				.map((factor) => this.strokeInfo.width.times(factor).toString())
-				.join(" "),
+			dasharray: this.strokeDashArray(),
 		})
 
 		let fillColor = this.fillInfo.color
@@ -171,6 +180,7 @@ export class PolygonComponent extends PositionLabelable(Strokable(Fillable(PathC
 		}
 
 		this.labelRendering?.fill(labelColor)
+		this.updateShadow()
 	}
 
 	protected buildTikzCommand(command: TikzPathCommand): void {
@@ -180,10 +190,6 @@ export class PolygonComponent extends PositionLabelable(Strokable(Fillable(PathC
 		}
 		this.referencePoints.forEach(() => command.connectors.push("--"))
 		command.coordinates.push("cycle")
-	}
-
-	public requiredTikzLibraries(): string[] {
-		return []
 	}
 
 	public isInsideSelectionRectangle(selectionRectangle: SVG.Box): boolean {
@@ -212,13 +218,14 @@ export class PolygonComponent extends PositionLabelable(Strokable(Fillable(PathC
 		this.position = new SVG.Point(bbox.cx, bbox.cy)
 
 		this.dragElement.plot(pointsArray)
-		this.componentVisualization.plot(pointsArray)
+		this.componentVisualization.plot(roundedPathData(this.referencePoints, this.cornerRadiusPx, true))
 		this.referencePosition = this.position.sub(new SVG.Point(this.bbox.x, this.bbox.y))
 
 		this.recalculateSelectionVisuals()
 		this.recalculateSnappingPoints()
 		this.recalculateResizePoints()
 		this.updatePositionedLabel()
+		this.updateShadow()
 	}
 
 	protected recalculateSelectionVisuals(): void {

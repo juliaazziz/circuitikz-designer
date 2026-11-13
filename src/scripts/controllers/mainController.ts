@@ -35,6 +35,8 @@ import {
 	loadTextConverter,
 	TextProperty,
 	DesktopController,
+	StyleController,
+	preprocessSymbol,
 	ShortComponent,
 	OpenComponent,
 } from "../internal"
@@ -224,7 +226,7 @@ export class MainController {
 
 			// prepare symbolDB for colorTheme
 			for (const g of this.symbolsSVG.defs().node.querySelectorAll("symbol>g")) {
-				this.preprocessSymbolColors(g)
+				preprocessSymbol(g)
 			}
 
 			const htmlElement = document.documentElement
@@ -787,6 +789,16 @@ export class MainController {
 		})
 		hotkeys("ctrl+x,command+x", () => {
 			CopyPaste.cut()
+			return false
+		})
+
+		// copy/paste style
+		hotkeys("ctrl+alt+c,command+option+c", () => {
+			StyleController.instance.copyStyle()
+			return false
+		})
+		hotkeys("ctrl+alt+v,command+option+v", () => {
+			StyleController.instance.pasteStyle()
 			return false
 		})
 
@@ -1510,65 +1522,6 @@ export class MainController {
 		}
 
 		this.darkModeLast = this.darkMode
-	}
-
-	/**
-	 * add missing fill attributes to all symbol db entries where fill is undefined --> needs explicit setting, otherwise the color theme change does strange things.
-	 * called once on initialization
-	 * @param {Element} node
-	 */
-	private preprocessSymbolColors(node: Element) {
-		//exchange all explicit blacks with defaultStroke and all explicit whites with defaultFill
-		node.querySelectorAll("[fill]").forEach((elem) => {
-			if (elem.getAttribute("fill") == "#000") {
-				elem.setAttribute("fill", defaultStroke)
-			} else if (elem.getAttribute("fill") == "#fff") {
-				elem.setAttribute("fill", defaultFill)
-			}
-		})
-		node.querySelectorAll("[stroke]").forEach((elem) => {
-			if (elem.getAttribute("stroke") == "#000") {
-				elem.setAttribute("stroke", defaultStroke)
-			} else if (elem.getAttribute("stroke") == "#fff") {
-				elem.setAttribute("stroke", defaultFill)
-			}
-		})
-
-		node.querySelectorAll(".fillable").forEach((elem) => {
-			if (elem.getAttribute("fill") == "none") {
-				elem.setAttribute("fill", "currentFill")
-			}
-		})
-
-		if (node.getAttribute("fill") == "#000") {
-			node.setAttribute("fill", defaultStroke)
-		} else if (node.getAttribute("fill") == "#fff") {
-			node.setAttribute("fill", defaultFill)
-		}
-
-		if (node.getAttribute("stroke") == "#000") {
-			node.setAttribute("stroke", defaultStroke)
-		} else if (node.getAttribute("stroke") == "#fff") {
-			node.setAttribute("stroke", defaultFill)
-		}
-
-		this.addFill(node)
-	}
-
-	private addFill(node: Element) {
-		let hasFill = node.getAttribute("fill") !== null
-		if (hasFill) {
-			return
-		}
-		for (const element of node.children) {
-			if (element.nodeName === "g") {
-				this.addFill(element)
-			} else {
-				if (!element.getAttribute("fill")) {
-					element.setAttribute("fill", "currentColor")
-				}
-			}
-		}
 	}
 
 	/**

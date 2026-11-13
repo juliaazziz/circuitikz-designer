@@ -50,6 +50,7 @@ export class EllipseComponent extends ShapeComponent {
 		super.update()
 		this.componentVisualization.center(this.referencePosition.x, this.referencePosition.y)
 		this.dragElement.center(this.referencePosition.x, this.referencePosition.y)
+		this.updateShadow()
 	}
 
 	public recalculateSnappingPoints(matrix?: SVG.Matrix): void {

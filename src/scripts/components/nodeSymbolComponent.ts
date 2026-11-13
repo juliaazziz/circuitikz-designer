@@ -23,6 +23,14 @@ import {
 	SymbolOption,
 	TikzNodeCommand,
 	Variant,
+	Fillable,
+	FillInfo,
+	Strokable,
+	StrokeInfo,
+	StyleKind,
+	SymbolStyle,
+	applySymbolStyle,
+	defaultStrokeStyleChoice,
 } from "../internal"
 import { selectedBoxWidth } from "../utils/selectionHelper"
 
@@ -31,12 +39,14 @@ import { selectedBoxWidth } from "../utils/selectionHelper"
 export type NodeSymbolSaveObject = NodeSaveObject & {
 	id: string
 	options?: string[]
+	fill?: FillInfo
+	stroke?: StrokeInfo
 }
 
 /**
  * The class representing all node components which are based on static symbols from the symbol database, i.e. node circuitikz symbols
  */
-export class NodeSymbolComponent extends NodeComponent {
+export class NodeSymbolComponent extends Strokable(Fillable(NodeComponent)) {
 	private static jsonID = "node"
 	static {
 		CircuitComponent.jsonSaveMap.set(NodeSymbolComponent.jsonID, NodeSymbolComponent)
@@ -56,6 +66,9 @@ export class NodeSymbolComponent extends NodeComponent {
 		super()
 		this.displayName = symbol.displayName
 		this.referenceSymbol = symbol
+		if (!symbol.fillable) {
+			this.disableFill()
+		}
 
 		this.optionProperties = new Map()
 		this.optionEnumProperties = new Map()
@@ -141,6 +154,42 @@ export class NodeSymbolComponent extends NodeComponent {
 	}
 
 	public resizable(resize: boolean): void {}
+
+	// symbols are drawn with the default tikz line width unless styled
+	protected defaultStrokeWidth(): SVG.Number {
+		return new SVG.Number("0.4pt")
+	}
+
+	protected strokeColorKey(): "draw" | "color" {
+		return "color"
+	}
+
+	public get styleKind(): StyleKind {
+		return "symbol"
+	}
+
+	/**
+	 * the fill and stroke settings in the form needed to style the symbol instance
+	 */
+	protected symbolStyle(): SymbolStyle {
+		const visible = this.strokeInfo.opacity > 0 && this.strokeInfo.width.value > 0
+		return {
+			fillColor:
+				this.fillEnabled && this.fillInfo.color != "default" && this.fillInfo.opacity > 0 ?
+					this.fillInfo.color
+				:	undefined,
+			fillOpacity: this.fillInfo.opacity,
+			strokeColor: this.strokeInfo.color != "default" ? this.strokeInfo.color : undefined,
+			strokeOpacity: visible ? this.strokeInfo.opacity : 0,
+			strokeScale: visible ? this.strokeInfo.width.convertToUnit("pt").value / 0.4 : 1,
+			dashArray: this.strokeInfo.style != defaultStrokeStyleChoice.key ? this.strokeDashArray() : "",
+		}
+	}
+
+	public updateTheme() {
+		super.updateTheme()
+		applySymbolStyle(this.componentVisualization, this.symbolStyle())
+	}
 
 	protected optionsFromProperties(): SymbolOption[] {
 		const selectedOptions: SymbolOption[] = []

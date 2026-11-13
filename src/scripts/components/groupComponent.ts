@@ -3,6 +3,7 @@ import {
 	ButtonGridProperty,
 	CircuitComponent,
 	ComponentSaveObject,
+	ComponentStyle,
 	MainController,
 	PropertyCategories,
 	SectionHeaderProperty,
@@ -45,6 +46,7 @@ export class GroupComponent extends CircuitComponent {
 
 		MainController.instance.circuitComponents.splice(firstIndex, 0, this) // added here
 
+		this.addStyleProperty()
 		this.properties.add(PropertyCategories.ordering, new SectionHeaderProperty("Grouping"))
 		let grouping = new ButtonGridProperty(
 			1,
@@ -80,6 +82,26 @@ export class GroupComponent extends CircuitComponent {
 		this.groupedComponents = []
 		this.remove()
 		Undo.addState()
+	}
+
+	public getStyle(): ComponentStyle {
+		// the style of the first styled child represents the group
+		for (const component of this.groupedComponents) {
+			const style = component.getStyle()
+			if (Object.keys(style).length > 0) {
+				return style
+			}
+		}
+		return {}
+	}
+
+	public setStyle(style: ComponentStyle, redraw = true): void {
+		for (const component of this.groupedComponents) {
+			component.setStyle(structuredClone(style), redraw)
+		}
+		if (redraw) {
+			this.update()
+		}
 	}
 
 	public isInsideSelectionRectangle(selectionRectangle: SVG.Box): boolean {

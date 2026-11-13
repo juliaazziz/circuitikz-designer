@@ -30,6 +30,14 @@ import {
 	Voltageable,
 	Currentable,
 	EnvironmentVariableController,
+	Fillable,
+	FillInfo,
+	Strokable,
+	StrokeInfo,
+	StyleKind,
+	SymbolStyle,
+	applySymbolStyle,
+	defaultStrokeStyleChoice,
 } from "../internal"
 import { lineRectIntersection, pointInsideRect, selectedBoxWidth, selectionSize } from "../utils/selectionHelper"
 
@@ -55,9 +63,13 @@ export type PathSymbolSaveObject = PathSaveObject & {
 	scale?: SVG.Point
 	options?: string[]
 	poles?: Pole
+	fill?: FillInfo
+	stroke?: StrokeInfo
 }
 
-export class PathSymbolComponent extends Currentable(Voltageable(PathLabelable(Nameable(PathComponent)))) {
+export class PathSymbolComponent extends Strokable(
+	Fillable(Currentable(Voltageable(PathLabelable(Nameable(PathComponent)))))
+) {
 	private static jsonID = "path"
 	static {
 		CircuitComponent.jsonSaveMap.set(PathSymbolComponent.jsonID, PathSymbolComponent)
@@ -105,8 +117,14 @@ export class PathSymbolComponent extends Currentable(Voltageable(PathLabelable(N
 
 	private isBattery: boolean = false
 
+	// fill and stroke apply to the symbol only, so they are part of the to[] options
+	protected styleOptionsInCommand = false
+
 	constructor(symbol: ComponentSymbol) {
 		super()
+		if (!symbol.fillable) {
+			this.disableFill()
+		}
 		this.scaleState = new SVG.Point(1, 1)
 		this.scaleProperty = new SliderProperty(
 			"Scale",
@@ -274,6 +292,37 @@ export class PathSymbolComponent extends Currentable(Voltageable(PathLabelable(N
 				.filter((_, index) => !(index == startPinIndex || index == endPinIndex))
 				.map((pin) => new SnapPoint(this, pin.name, pin.point.add(this.componentVariant.mid))),
 		]
+	}
+
+	// symbols are drawn with the default tikz line width unless styled
+	protected defaultStrokeWidth(): SVG.Number {
+		return new SVG.Number("0.4pt")
+	}
+
+	protected strokeColorKey(): "draw" | "color" {
+		return "color"
+	}
+
+	public get styleKind(): StyleKind {
+		return "symbol"
+	}
+
+	/**
+	 * the fill and stroke settings in the form needed to style the symbol instance
+	 */
+	protected symbolStyle(): SymbolStyle {
+		const visible = this.strokeInfo.opacity > 0 && this.strokeInfo.width.value > 0
+		return {
+			fillColor:
+				this.fillEnabled && this.fillInfo.color != "default" && this.fillInfo.opacity > 0 ?
+					this.fillInfo.color
+				:	undefined,
+			fillOpacity: this.fillInfo.opacity,
+			strokeColor: this.strokeInfo.color != "default" ? this.strokeInfo.color : undefined,
+			strokeOpacity: visible ? this.strokeInfo.opacity : 0,
+			strokeScale: visible ? this.strokeInfo.width.convertToUnit("pt").value / 0.4 : 1,
+			dashArray: this.strokeInfo.style != defaultStrokeStyleChoice.key ? this.strokeDashArray() : "",
+		}
 	}
 
 	private voltageConventionInvert() {
@@ -624,6 +673,7 @@ export class PathSymbolComponent extends Currentable(Voltageable(PathLabelable(N
 			labelColor = this.labelColor.value.toString()
 		}
 		this.labelRendering?.fill(labelColor)
+		applySymbolStyle(this.componentVisualization, this.symbolStyle())
 	}
 
 	public isInsideSelectionRectangle(selectionRectangle: SVG.Box): boolean {
@@ -741,6 +791,7 @@ export class PathSymbolComponent extends Currentable(Voltageable(PathLabelable(N
 		if (scaleFactor) {
 			options.push("/tikz/circuitikz/bipoles/length=" + scaleFactor.value.toPrecision(3) + scaleFactor.unit)
 		}
+		options.push(...this.fillTikzOptions(), ...this.strokeTikzOptions())
 
 		let to: CircuitikzTo = { options: options, name: this.name.value }
 		this.buildTikzPathLabel(to)
@@ -788,6 +839,7 @@ export class PathSymbolComponent extends Currentable(Voltageable(PathLabelable(N
 		}
 
 		this.update()
+		this.updateTheme()
 		this.visualization.show()
 		this.updatePoles()
 	}

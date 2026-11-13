@@ -9,6 +9,7 @@ import {
 	SelectionMode,
 	SnapController,
 	SnapCursorController,
+	StyleController,
 	Undo,
 } from "../internal"
 import hotkeys from "hotkeys-js"
@@ -160,6 +161,7 @@ export class ComponentPlacer {
 	public placeComponent(component: CircuitComponent) {
 		MainController.instance.switchMode(Modes.COMPONENT)
 		this._component = component
+		StyleController.instance.applyDefaultStyle(component)
 		SnapController.instance.updateSnapPoints(component, false)
 		SnapController.instance.showSnapPoints()
 		PropertyController.instance.update()
