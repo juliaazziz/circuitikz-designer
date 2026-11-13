@@ -1,65 +1,94 @@
-# CircuiTi*k*Z-Designer
+# CircuiTi*k*Z Designer for the desktop
 
-[![License](https://img.shields.io/github/license/circuit2tikz/circuitikz-designer)](LICENSE)
-![GitHub last commit (dev)](https://img.shields.io/github/last-commit/circuit2tikz/circuitikz-designer/dev)
-![GitHub commit activity (dev)](https://img.shields.io/github/commit-activity/m/circuit2tikz/circuitikz-designer/dev)
-![GitHub Issues or Pull Requests](https://img.shields.io/github/issues/circuit2tikz/circuitikz-designer)
+An offline macOS app for drawing electrical circuits and exporting them as LaTeX/CircuiTi*k*Z code.
 
-An interactive, visual, online editor for creating electrical circuit diagrams for LaTeX/CircuiTi*k*Z with ease. Try it out [online](https://circuit2tikz.tf.fau.de/designer/)!
+This is a fork of [CircuiTikZ-Designer](https://github.com/Circuit2TikZ/CircuiTikZ-Designer) by Manuel Kirzinger
+and contributors, which is a web app. This fork adds:
 
-## Overview
+- **A real desktop app.** Works without any network connection (MathJax, fonts and symbols are bundled, no
+  analytics). One window per document, native menu, `⌘S` saves to the file, unsaved changes are prompted for,
+  recent documents, double click a `.ctd` file to open it.
+- **More styling**, all of it exported as valid TikZ:
+  - fill color, line color, line width, opacity and dash style for circuit symbols (e.g. colored logic gates)
+  - rounded corners for rectangles, polygons and wires
+  - drop shadows for rectangles, ellipses and polygons
+  - style presets, copy/paste style (`⌘⌥C` / `⌘⌥V`) and a default style for new components
+- **Import of CircuiTi*k*Z code** which was exported by this app or by any version of the web app.
 
-CircuiTi*k*Z-Designer bridges the gap between visual circuit design and precise LaTeX code, letting you design, customize, and export diagrams without manually writing TikZ commands.
-Whether you’re preparing academic papers, teaching materials, or engineering documentation, CircuiTi*k*Z-Designer provides:
+## Install
 
-- A clean, intuitive interface for fast diagram creation
-- An extensive component library for all your circuit needs
-- Real-time previews and instant export to high-quality LaTeX code
+Download the `.dmg` from the [releases](../../releases) (or the artifact of the latest
+[build](../../actions/workflows/build.yml)), open it and drag the app to *Applications*. The app runs on Apple
+Silicon and Intel Macs.
 
-Stop wrestling with code syntax — focus on your circuit design, and let CircuiTikZ-Designer handle the Ti*k*Z.
+The app is not signed with an Apple Developer ID, so macOS refuses to open it on the first launch. Either right
+click the app, choose *Open* and confirm, or remove the quarantine flag once:
 
-|         Edit in CircuiTi*k*Z-Designer         |            Export to compilable Ti*k*Z code            |
-| :-------------------------------------------: | :----------------------------------------------------: |
-| ![sallen-key edit](./examples/sallen-key.png) | ![sallen-key export](./examples/sallen-key_export.png) |
+```bash
+xattr -dr com.apple.quarantine "/Applications/CircuiTikZ Designer.app"
+```
 
-|               Use it in your LaTeX project!                |
-| :--------------------------------------------------------: |
-| ![sallen-key overleaf](./examples/sallen-key_overleaf.png) |
+## Files
 
-## Key Features
+| File | |
+| --- | --- |
+| `.ctd` | The native document (JSON). Also opens `.json` files saved by the web app. |
+| `.tikz`, `.tex`, `.pgf` | Export via *File → Export CircuiTikZ Code…*, import via *File → Open…* |
 
-- **Visual Circuit Design:** Intuitive interface with multi-tab support and component grouping
-- **Wide Component Library:** Includes most circuit elements plus some tikz components like rectangles, ellipses and arrows
-- **Export Ready:** Generate clean LaTeX/TikZ code and compatible SVG exports for seamless document integration
-- **Advanced Editing:** Rotate, scale, align, distribute, and snap components with clear visuals and flexible editing capabilities
-- **Component Variants:** Easily switch between different versions of components and adjust their properties via the properties window
-- **Cross-Platform Friendly:** Dark mode and mobile support for comfortable online editing anywhere
-- **MathJax Support:** Write MathJax math expressions directly inside text components with real-time rendering
+### Importing CircuiTi*k*Z code
 
-## Use locally
+By default the export appends the complete design as a block of TeX comments. Opening such a file restores the
+design exactly, including groups. If the code was edited after the export, or was exported without that block
+(e.g. by the web app), the code itself is converted:
 
-1. Have [Node.js](https://nodejs.org/) installed
-2. Clone the repository
-3. Run "npm install" in terminal in project directory
-4. Run "npm start" in terminal in project directory
-5. Open website at URL provided in command line output
+- Everything the designer can export is understood: all symbols with their options, labels, voltage and current
+  arrows, poles, wires, shapes, text and all styling.
+- Common hand written variations are understood as well: `to[R=$R_1$]` style shorthands for the most common
+  components, chained `to[...]` on one path, relative coordinates, named colors and line widths like `thick`.
+- Whatever can not be converted is listed after the import instead of being dropped silently. Arbitrary
+  TikZ (`\foreach`, styles, paths between node anchors, ...) is not supported.
 
-## How to use
+Imported code and the re-exported code of the result are identical apart from the last digit of some derived
+lengths, which is covered by tests for every symbol and property.
 
-All controls of the application are explained in the help menu in the top right corner via the circled questionmark in the application itself.
+## Development
 
-If you need help, please use the [general discussions](https://github.com/Circuit2TikZ/CircuiTikZ-Designer/discussions/categories/general) page.
+```bash
+npm install
+```
 
-## Contributing
+```bash
+npm run app
+```
 
-### Bug reporting
+`npm run app` builds the web app into `dist/` and starts it in Electron. `npm start` serves the editor in a
+browser with live reload instead.
 
-Please use the [issues page](https://github.com/Circuit2TikZ/CircuiTikZ-Designer/issues) of the project to report bugs. Please always provide steps on how to reproduce the bug.
+```bash
+npm test
+```
 
-### Feature requests
+The tests start the Electron app and check that exported code survives an import for every symbol in every
+variant and for every property. On Linux without a display run them with `xvfb-run -a npm test`.
 
-You can post feature requests and discuss them on the [discussions](https://github.com/Circuit2TikZ/CircuiTikZ-Designer/discussions/categories/ideas) page.
+```bash
+npm run make:mac
+```
 
-### Contribute code/component implementations
+Builds the universal `.dmg` into `out/make/`. This only works on macOS; the GitHub workflow in
+`.github/workflows/build.yml` does it for every push and attaches the result to a release for tags like `v1.0.0`.
 
-Fork the repo, and create a pull request. Please always test your code thoroughly!
+### Structure
+
+| Path | |
+| --- | --- |
+| `electron/` | Main process: windows, menu, file access. The renderer is sandboxed and only talks to it through `preload.js`. |
+| `src/scripts/controllers/desktopController.ts` | Renderer side of the desktop integration |
+| `src/scripts/mixins/` | Component capabilities, among them `fillable`, `strokable`, `roundable` and `shadowable` |
+| `src/scripts/utils/symbolStyle.ts` | Per instance styling of symbols |
+| `src/scripts/controllers/styleController.ts` | Presets, default styles, copy/paste of styles |
+| `src/scripts/import/` | The CircuiTikZ parser and importer and the embedded design data |
+
+## License
+
+GPL-3.0-only, like the original project. See [LICENSE](LICENSE).

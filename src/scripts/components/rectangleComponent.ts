@@ -465,9 +465,10 @@ export class RectangleComponent extends Roundable(ShapeComponent) {
 				"_": "\\_",
 				"{": "\\{",
 				"}": "\\}",
-				"~": "\\textasciitilde",
-				"^": "\\textasciicircum",
-				"\\": "\\textbackslash",
+				// the empty group keeps TeX from swallowing the space after the command
+				"~": "\\textasciitilde{}",
+				"^": "\\textasciicircum{}",
+				"\\": "\\textbackslash{}",
 				"\n": "\\\\",
 			}
 			const mathjaxParser = new MathjaxParser()

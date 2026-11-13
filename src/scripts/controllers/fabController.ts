@@ -128,7 +128,7 @@ export class FABcontroller {
 	constructor() {
 		this.#container = document.getElementById("floatingActionButtonContainer")
 		this.#subContainer = document.getElementById("subFloatingActionButtonContainer")
-		this.#mainFAB = new FloatingActionButton(document.getElementById("mainFAB", false))
+		this.#mainFAB = new FloatingActionButton(document.getElementById("mainFAB"), false, undefined)
 	}
 
 	/**

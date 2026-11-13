@@ -34,6 +34,11 @@ const windowStates = new Map()
 const startupFiles = []
 let quitting = false
 
+// an offline app: keep chromium from contacting update and telemetry services in the background
+app.commandLine.appendSwitch("disable-component-update")
+app.commandLine.appendSwitch("disable-background-networking")
+app.commandLine.appendSwitch("disable-domain-reliability")
+
 protocol.registerSchemesAsPrivileged([
 	{
 		scheme: "app",
