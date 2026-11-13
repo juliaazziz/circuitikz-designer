@@ -5,8 +5,8 @@ import {
 	SelectionMode,
 	SaveFileFormat,
 	currentSaveVersion,
-	GlobalTikzSettings,
 	EnvironmentVariableController,
+	DesktopController,
 } from "../internal"
 
 /**
@@ -50,6 +50,16 @@ export class Undo {
 			Undo.states.push(currentState)
 			Undo.currentIndex = Undo.states.length - 1
 		}
+		DesktopController.instance.documentChanged()
+	}
+
+	/**
+	 * forget the history, e.g. after another document was opened
+	 */
+	public static reset() {
+		Undo.states = []
+		Undo.currentIndex = -1
+		Undo.addState()
 	}
 
 	public static getCurrentState() {
@@ -96,5 +106,6 @@ export class Undo {
 		if (components.length > 0) {
 			SelectionController.instance.selectComponents(components, SelectionMode.RESET)
 		}
+		DesktopController.instance.documentChanged()
 	}
 }

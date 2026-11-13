@@ -6,11 +6,16 @@ import {
 	defaultFill,
 	TextProperty,
 	EnvironmentVariableController,
+	SaveController,
+	desktop,
+	embedDesignData,
 } from "../internal"
 import FileSaver from "file-saver"
 import * as prettier from "prettier"
 import * as SVG from "@svgdotjs/svg.js"
 const parserXML = require("@prettier/plugin-xml").default
+
+const embedSettingKey = "circuitikz-designer-embed-design"
 
 /**
  * Contains export functions and controls the "exportModal" (~dialog).
@@ -34,6 +39,8 @@ export class ExportController {
 	private fileExtensionDropdown: HTMLUListElement
 	private copyButton: HTMLDivElement
 	private saveButton: HTMLButtonElement
+	private embedOption: HTMLDivElement
+	private embedCheckbox: HTMLInputElement
 
 	private copyTooltip: Tooltip
 
@@ -79,6 +86,8 @@ export class ExportController {
 		this.fileExtensionDropdown = document.getElementById("exportModalFileExtensionDropdown") as HTMLUListElement
 		this.copyButton = document.getElementById("copyExportedContent") as HTMLDivElement
 		this.saveButton = document.getElementById("exportModalSave") as HTMLButtonElement
+		this.embedOption = document.getElementById("exportModalEmbedOption") as HTMLDivElement
+		this.embedCheckbox = document.getElementById("exportModalEmbed") as HTMLInputElement
 
 		this.defaultDisplay = this.exportedContent.parentElement.style.display
 
@@ -97,6 +106,7 @@ export class ExportController {
 
 	exportJSON(text: string) {
 		this.heading.textContent = "Save JSON"
+		this.embedOption.classList.add("d-none")
 
 		// create extension select list
 		const extensions = [".json", ".txt"]
@@ -108,43 +118,57 @@ export class ExportController {
 	}
 
 	/**
+	 * Build the CircuiTikZ code of the current design
+	 * @param embedDesign if the design should be appended as a comment block, which allows a lossless import
+	 */
+	public buildCircuiTikZ(embedDesign: boolean): string {
+		let circuitElements = []
+		let requiredTikzLibraries: Set<string> = new Set<string>()
+		for (const circuitElement of MainController.instance.circuitComponents) {
+			circuitElement.requiredTikzLibraries().forEach((item) => requiredTikzLibraries.add(item))
+			circuitElements.push("\t" + circuitElement.toTikzString())
+		}
+		this.usedIDs.clear()
+
+		const tikzSettings = EnvironmentVariableController.instance.getTikzSettings()
+		let lines = [
+			"\\begin{tikzpicture}" + "[" + ["transform shape"].concat(tikzSettings.environment).join(", ") + "]",
+			...tikzSettings.ctikzset.map((setting) => "\t\\ctikzset{" + setting + "}"),
+			"\t% Paths, nodes and wires:",
+			...circuitElements,
+			"\\end{tikzpicture}",
+		]
+		if (requiredTikzLibraries.size > 0) {
+			lines.unshift("\\usetikzlibrary{" + Array.from(requiredTikzLibraries).join(", ") + "}")
+		}
+		const code = lines.join("\n")
+		return embedDesign ? embedDesignData(code, SaveController.instance.currentSaveData()) : code
+	}
+
+	/**
 	 * Shows the exportModal with the CitcuiTikZ code.
 	 */
 	exportCircuiTikZ() {
 		this.heading.innerHTML = "Export CircuiTi<i>k</i>Z code"
 		this.exportedContent.parentElement.style.display = this.defaultDisplay
-		// create extension select list
-		const extensions = [".tikz", ".tex", ".pgf"]
+		this.embedOption.classList.remove("d-none")
 
-		// actually export/create the string
-		{
-			let circuitElements = []
-			let requiredTikzLibraries: Set<string> = new Set<string>()
-			for (const circuitElement of MainController.instance.circuitComponents) {
-				circuitElement.requiredTikzLibraries().forEach((item) => requiredTikzLibraries.add(item))
-				circuitElements.push("\t" + circuitElement.toTikzString())
-			}
-			let libraryStr =
-				requiredTikzLibraries.size > 0 ?
-					"\\usetikzlibrary{" + requiredTikzLibraries.values().toArray().join(", ") + "}"
-				:	""
-
-			const tikzSettings = EnvironmentVariableController.instance.getTikzSettings()
-			let arr = [
-				"\\begin{tikzpicture}" + "[" + ["transform shape"].concat(tikzSettings.environment).join(", ") + "]",
-				...tikzSettings.ctikzset.map((setting) => "\t\\ctikzset{" + setting + "}"),
-				"\t% Paths, nodes and wires:",
-				...circuitElements,
-				"\\end{tikzpicture}",
-			]
-			if (libraryStr) {
-				arr = [libraryStr].concat(arr)
-			}
-			this.exportedContent.rows = arr.length
-			this.exportedContent.value = arr.join("\n")
+		const updateContent = () => {
+			localStorage.setItem(embedSettingKey, this.embedCheckbox.checked ? "true" : "false")
+			const code = this.buildCircuiTikZ(this.embedCheckbox.checked)
+			this.exportedContent.rows = Math.min(code.split("\n").length, 40)
+			this.exportedContent.value = code
 		}
-		this.usedIDs.clear()
-		this.export(extensions)
+		this.embedCheckbox.checked = localStorage.getItem(embedSettingKey) !== "false"
+		this.embedCheckbox.addEventListener("change", updateContent)
+		this.modalElement.addEventListener(
+			"hidden.bs.modal",
+			() => this.embedCheckbox.removeEventListener("change", updateContent),
+			{ once: true }
+		)
+		updateContent()
+
+		this.export([".tikz", ".tex", ".pgf"])
 	}
 
 	/**
@@ -152,6 +176,7 @@ export class ExportController {
 	 */
 	exportSVG() {
 		this.heading.textContent = "Export SVG"
+		this.embedOption.classList.add("d-none")
 		this.exportedContent.parentElement.style.display = this.defaultDisplay
 		// prepare selection and bounding box
 		SelectionController.instance.selectAll()
@@ -243,17 +268,29 @@ export class ExportController {
 			})
 		}
 		// create listeners
-		const saveFile = (() => {
+		const saveFile = () => {
 			const filename =
 				(this.fileBasename.value.trim() || MainController.instance.designName.value).replace(
 					/[^a-z0-9]/gi,
 					"_"
 				) || "Circuit"
-			FileSaver.saveAs(
-				new Blob([this.exportedContent.value], { type: "text/x-tex;charset=utf-8" }),
-				filename + this.fileExtension.value
-			)
-		}).bind(this)
+			if (desktop) {
+				desktop
+					.exportFile(this.exportedContent.value, filename + this.fileExtension.value, [
+						this.fileExtension.value.slice(1),
+					])
+					.then((path) => {
+						if (path) {
+							this.modal.hide()
+						}
+					})
+			} else {
+				FileSaver.saveAs(
+					new Blob([this.exportedContent.value], { type: "text/x-tex;charset=utf-8" }),
+					filename + this.fileExtension.value
+				)
+			}
+		}
 		const hideListener = (() => {
 			this.exportedContent.value = "" // free memory
 			this.copyButton.removeEventListener("click", copyText)

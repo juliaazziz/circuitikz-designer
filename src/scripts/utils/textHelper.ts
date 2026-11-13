@@ -1,6 +1,7 @@
 import * as SVG from "@svgdotjs/svg.js"
 import TextToSVG from "text-to-svg"
 import { CanvasController, fontSizes, Text, TextAlign } from "../internal"
+import computerModernFontUrl from "url:../../../node_modules/computer-modern/fonts/cmu-serif-500-roman.ttf"
 
 // the information of a single line
 // this contains the information of all elements in the line
@@ -31,13 +32,10 @@ export let textToSVG: TextToSVG
 
 export function loadTextConverter() {
 	return new Promise<void>((resolve) => {
-		TextToSVG.load(
-			"https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmunrm.woff",
-			(err, tTSVG) => {
-				textToSVG = tTSVG
-				resolve()
-			}
-		)
+		TextToSVG.load(computerModernFontUrl, (err, tTSVG) => {
+			textToSVG = tTSVG
+			resolve()
+		})
 	})
 }
 

@@ -4,6 +4,7 @@ import "../utils/impSVGNumber"
 import { waitForElementLoaded } from "../utils/domWatcher"
 import hotkeys from "hotkeys-js"
 import { version } from "../../../package.json"
+import mathJaxUrl from "url:../../../node_modules/mathjax/es5/tex-svg-full.js"
 
 import {
 	CanvasController,
@@ -33,6 +34,7 @@ import {
 	currentSaveVersion,
 	loadTextConverter,
 	TextProperty,
+	DesktopController,
 	ShortComponent,
 	OpenComponent,
 } from "../internal"
@@ -152,9 +154,16 @@ export class MainController {
 			fileExportName.placeholder =
 				MainController.instance.designName.value.replace(/[^a-z0-9]/gi, "_") || "Circuit"
 
+			DesktopController.instance.documentChanged()
+			if (!MainController.instance.db) {
+				return
+			}
 			let tabsObjectStore = MainController.instance.db.transaction("tabs", "readwrite").objectStore("tabs")
 			tabsObjectStore.get(this.tabID).onsuccess = function (event) {
 				const data = (event.target as IDBRequest).result as TabState
+				if (!data) {
+					return
+				}
 				data.designName = MainController.instance.designName.value
 				tabsObjectStore.put(data)
 				MainController.instance.sendBroadcastMessage("update")
@@ -233,6 +242,7 @@ export class MainController {
 			MainController.instance.updateTheme()
 			PropertyController.instance.update()
 			this.isInitDone = true
+			DesktopController.instance.init()
 		})
 	}
 
@@ -272,10 +282,13 @@ export class MainController {
 					tex: {
 						inlineMath: { "[+]": [["$", "$"]] },
 					},
+					// everything is bundled: never try to fetch extensions or show the MathJax menu
+					options: { enableMenu: false },
+					startup: { typeset: false },
 				}
 			}
 			var script = document.createElement("script")
-			script.src = "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"
+			script.src = mathJaxUrl
 			document.head.appendChild(script)
 
 			script.addEventListener(
@@ -301,6 +314,19 @@ export class MainController {
 		sessionStorage.removeItem("circuitikz-designer-tabID")
 
 		const defaultSettings: CanvasSettings = {}
+
+		if (DesktopController.isDesktop) {
+			// every window is a document backed by a file: no browser tab persistence
+			this.tabID = Math.floor(Math.random() * Number.MAX_SAFE_INTEGER)
+			this.broadcastChannel.onmessage = (event) => {
+				const msg = event.data as MessageData
+				if (msg.type == "clipboard") {
+					CopyPaste.setClipboard(msg.payload)
+				}
+			}
+			Undo.addState()
+			return
+		}
 
 		const IDBrequest = indexedDB.open("circuitikz-designer-db", 1)
 		IDBrequest.onerror = function (event) {
@@ -646,6 +672,9 @@ export class MainController {
 
 	private saveCurrentState(closeTab = true) {
 		Undo.addState()
+		if (!MainController.instance.db) {
+			return
+		}
 		let tabsObjectStore = MainController.instance.db.transaction("tabs", "readwrite").objectStore("tabs")
 		tabsObjectStore.get(this.tabID).onsuccess = function (event) {
 			const data = (event.target as IDBRequest).result as TabState
